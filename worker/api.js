@@ -1,9 +1,13 @@
 import { interpret } from './parse.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function handle(req,env,assets={}){
- const url=new URL(req.url),path=url.pathname;
+ const url=new URL(req.url),path=url.pathname,userId=req.headers.get('oai-authenticated-user-id');
  const owner=!!env.OWNER_EMAIL && !!req.headers.get('oai-authenticated-user-id') && req.headers.get('oai-authenticated-user-email')?.toLowerCase()===env.OWNER_EMAIL.toLowerCase();
  try{
+ if(path==='/my'){
+ if(!userId)return Response.redirect(url.origin+'/signin-with-chatgpt?return_to=%2Fmy',302);
+ return new Response(assets['/index.html'],{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+ }
  if(path==='/admin'){
  if(!req.headers.get('oai-authenticated-user-id'))return Response.redirect(url.origin+'/signin-with-chatgpt?return_to=%2Fadmin',302);
  if(!owner)return new Response('Доступ закрыт',{status:403});
@@ -14,7 +18,7 @@ export async function handle(req,env,assets={}){
  const result=await env.DB.prepare("SELECT json_extract(answers, '$[0]') AS service, COUNT(*) AS count FROM orders WHERE created >= ? GROUP BY service").bind(since).all();
  const demand={};for(const [key,name] of Object.entries({diploma:'Диплом',essay:'Реферат',presentation:'Презентация'})){const n=Number(result.results.find(r=>r.service===name)?.count||0);demand[key]=n>=5?n:null;}return json({days:7,minimum:5,services:demand});
  }
- if(path==='/api/session')return json({owner});
+ if(path==='/api/session')return json({owner,authenticated:!!userId});
  if(path==='/api/tariffs'&&req.method==='GET'){
  const row=await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind('tariffs').first();return json(row?JSON.parse(row.value):{diploma:{amount:null,currency:'BYN'},essay:{amount:null,currency:'BYN'},presentation:{amount:null,currency:'BYN'}});
  }
@@ -28,13 +32,42 @@ export async function handle(req,env,assets={}){
  return json(interpret(data.text,data.today));
  }
  if(path==='/api/orders'&&req.method==='POST'){
+ if(!userId)return json({error:'Войдите, чтобы сохранить заявку и переписку'},401);
  if(!req.headers.get('Content-Type')?.includes('application/json'))return json({error:'Нужен JSON'},415);
  const body=await req.text();if(body.length>16000)return json({error:'Слишком длинная заявка'},413);
  let data;try{data=JSON.parse(body)}catch{return json({error:'Некорректная заявка'},400)}
  if(!/^[a-f0-9-]{36}$/.test(data.id)||!Array.isArray(data.answers)||data.answers.length!==6||data.answers.some(a=>typeof a!=='string'||!a.trim()||a.length>2000))return json({error:'Заполните все поля'},400);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(data.answers[3])||!Number.isFinite(Date.parse(data.answers[3])))return json({error:'Некорректная дата'},400);
- await env.DB.prepare('INSERT INTO orders (id,created,status,answers) VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(data.id,new Date().toISOString(),'Новая',JSON.stringify(data.answers.map(a=>a.trim()))).run();
+ const answers=data.answers.map(a=>a.trim());answers[5]='Чат maN';
+ await env.DB.prepare('INSERT INTO orders (id,created,status,answers,client_id) VALUES (?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(data.id,new Date().toISOString(),'Новая',JSON.stringify(answers),userId).run();
+ const existing=await env.DB.prepare('SELECT client_id FROM orders WHERE id=?').bind(data.id).first();
+ if(existing?.client_id!==userId)return json({error:'Не удалось создать заявку с этим номером'},409);
  return json({id:data.id},201);
+ }
+ if(path==='/api/my-orders'&&req.method==='GET'){
+ if(!userId)return json({error:'Войдите, чтобы открыть свои заявки'},401);
+ const result=await env.DB.prepare('SELECT id,created,status,answers FROM orders WHERE client_id=? ORDER BY created DESC').bind(userId).all();
+ return json(result.results.map(o=>({...o,answers:JSON.parse(o.answers)})));
+ }
+ const chatMatch=path.match(/^\/api\/orders\/([a-f0-9-]{36})\/messages$/);
+ if(chatMatch){
+ if(!userId)return json({error:'Войдите, чтобы открыть переписку'},401);
+ const order=await env.DB.prepare('SELECT id,client_id FROM orders WHERE id=?').bind(chatMatch[1]).first();
+ if(!order||(!owner&&order.client_id!==userId))return json({error:'Переписка недоступна'},404);
+ if(!order.client_id)return json({error:'Эта старая заявка ещё не связана с аккаунтом клиента'},409);
+ if(req.method==='GET'){
+ const result=await env.DB.prepare('SELECT id,role,body,created FROM messages WHERE order_id=? ORDER BY created ASC,id ASC').bind(order.id).all();return json(result.results);
+ }
+ if(req.method==='POST'){
+ const raw=await req.text();if(raw.length>20000)return json({error:'Сообщение слишком длинное'},413);
+ let data;try{data=JSON.parse(raw)}catch{return json({error:'Некорректное сообщение'},400)}
+ if(!/^[a-f0-9-]{36}$/.test(data.id)||typeof data.body!=='string'||!data.body.trim()||data.body.length>4000)return json({error:'Напишите сообщение до 4000 символов'},400);
+ await env.DB.prepare('INSERT INTO messages (id,order_id,author_id,role,body,created) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(data.id,order.id,userId,owner?'operator':'client',data.body.trim(),new Date().toISOString()).run();
+ const saved=await env.DB.prepare('SELECT order_id,author_id FROM messages WHERE id=?').bind(data.id).first();
+ if(saved?.order_id!==order.id||saved?.author_id!==userId)return json({error:'Не удалось отправить сообщение'},409);
+ return json({id:data.id},201);
+ }
+ return json({error:'Метод не поддерживается'},405);
  }
  if(!owner)return json({error:'Доступ только владельцу'},403);
  if(path==='/api/tariffs'&&req.method==='PATCH'){

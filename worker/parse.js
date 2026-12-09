@@ -16,6 +16,6 @@ export function interpret(text,today){
  const contact=text.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|@[a-zA-Z][\w]{3,}|\+\d[\d ()-]{7,}\d/i)?.[0]||'';
  const topic=text.match(/(?:по теме|тема)\s*[:—-]?\s*[«"]([^»"\n]+)[»"]/i)?.[1]||text.match(/(?:по теме|тема)\s*[:—-]?\s*([^\n.!?]+)/i)?.[1]||'';
  const budget=text.match(/(?:бюджет\s*)?(\d[\d ]{0,7})\s*(₽|руб\w*|byn|бел\w*\s*руб\w*|€|евро|eur|\$|usd|pln|злот\w*)/iu)?.[0]||'';
- const missing=[];if(!service)missing.push(matches.length>1?'В запросе несколько услуг. Выберите одну для этой заявки.':'Выберите услугу.');if(!date)missing.push('Укажите срок.');if(!contact)missing.push('Добавьте контакт.');
+ const missing=[];if(!service)missing.push(matches.length>1?'В запросе несколько услуг. Выберите одну для этой заявки.':'Выберите услугу.');if(!date)missing.push('Укажите срок.');
  return {service,date,dateHint,volume:volume?volume[0]:'',contact,topic:topic.slice(0,200),budget,missing,raw:text};
 }
