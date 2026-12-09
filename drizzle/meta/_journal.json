@@ -8,6 +8,13 @@
       "when": 1796641255858,
       "tag": "0000_famous_mongoose",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796832641120,
+      "tag": "0001_brief_gamma_corps",
+      "breakpoints": true
     }
   ]
 }

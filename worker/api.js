@@ -1,12 +1,32 @@
+import { interpret } from './parse.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function handle(req,env,assets={}){
  const url=new URL(req.url),path=url.pathname;
  const owner=!!env.OWNER_EMAIL && !!req.headers.get('oai-authenticated-user-id') && req.headers.get('oai-authenticated-user-email')?.toLowerCase()===env.OWNER_EMAIL.toLowerCase();
  try{
+ if(path==='/admin'){
+ if(!req.headers.get('oai-authenticated-user-id'))return Response.redirect(url.origin+'/signin-with-chatgpt?return_to=%2Fadmin',302);
+ if(!owner)return new Response('Доступ закрыт',{status:403});
+ return new Response(assets['/index.html'],{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+ }
+ if(path==='/api/demand'&&req.method==='GET'){
+ const since=new Date(Date.now()-7*86400000).toISOString();
+ const result=await env.DB.prepare("SELECT json_extract(answers, '$[0]') AS service, COUNT(*) AS count FROM orders WHERE created >= ? GROUP BY service").bind(since).all();
+ const demand={};for(const [key,name] of Object.entries({diploma:'Диплом',essay:'Реферат',presentation:'Презентация'})){const n=Number(result.results.find(r=>r.service===name)?.count||0);demand[key]=n>=5?n:null;}return json({days:7,minimum:5,services:demand});
+ }
  if(path==='/api/session')return json({owner});
+ if(path==='/api/tariffs'&&req.method==='GET'){
+ const row=await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind('tariffs').first();return json(row?JSON.parse(row.value):{diploma:{amount:null,currency:'BYN'},essay:{amount:null,currency:'BYN'},presentation:{amount:null,currency:'BYN'}});
+ }
  if(path.startsWith('/api/')){
  if(!['GET','POST','PATCH'].includes(req.method))return json({error:'Метод не поддерживается'},405);
  if(req.method!=='GET' && req.headers.get('Origin')!==url.origin)return json({error:'Недопустимый источник'},403);
+ if(path==='/api/interpret'&&req.method==='POST'){
+ const raw=await req.text();if(raw.length>16000)return json({error:'Сократите запрос до 2000 символов'},413);
+ let data;try{data=JSON.parse(raw)}catch{return json({error:'Некорректный запрос'},400)}
+ if(typeof data.text!=='string'||!data.text.trim()||data.text.length>2000)return json({error:'Опишите задачу — до 2000 символов'},400);
+ return json(interpret(data.text,data.today));
+ }
  if(path==='/api/orders'&&req.method==='POST'){
  if(!req.headers.get('Content-Type')?.includes('application/json'))return json({error:'Нужен JSON'},415);
  const body=await req.text();if(body.length>16000)return json({error:'Слишком длинная заявка'},413);
@@ -17,6 +37,13 @@ export async function handle(req,env,assets={}){
  return json({id:data.id},201);
  }
  if(!owner)return json({error:'Доступ только владельцу'},403);
+ if(path==='/api/tariffs'&&req.method==='PATCH'){
+ const input=await req.json();const output={};for(const key of ['diploma','essay','presentation']){
+ const value=input[key];if(!value||!(value.amount===null||(typeof value.amount==='number'&&Number.isFinite(value.amount)&&value.amount>=0&&value.amount<=10000000))||!['BYN','RUB','EUR','USD','PLN'].includes(value.currency))return json({error:'Проверьте цены и валюту'},400);
+ output[key]={amount:value.amount,currency:value.currency};
+ }
+ await env.DB.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('tariffs',JSON.stringify(output)).run();return json(output);
+ }
  if(path==='/api/orders'&&req.method==='GET'){
  const result=await env.DB.prepare('SELECT * FROM orders ORDER BY created DESC').all();return json(result.results.map(o=>({...o,answers:JSON.parse(o.answers)})));
  }
