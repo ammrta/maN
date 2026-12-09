@@ -1,9 +1,11 @@
+import { handleFeatures } from './features.js';
 import { interpret } from './parse.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function handle(req,env,assets={}){
  const url=new URL(req.url),path=url.pathname,userId=req.headers.get('oai-authenticated-user-id');
  const owner=!!env.OWNER_EMAIL && !!req.headers.get('oai-authenticated-user-id') && req.headers.get('oai-authenticated-user-email')?.toLowerCase()===env.OWNER_EMAIL.toLowerCase();
  try{
+ const featureResponse=await handleFeatures(req,env,{path,userId,owner});if(featureResponse)return featureResponse;
  if(path==='/my'){
  if(!userId)return Response.redirect(url.origin+'/signin-with-chatgpt?return_to=%2Fmy',302);
  return new Response(assets['/index.html'],{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
@@ -81,7 +83,7 @@ export async function handle(req,env,assets={}){
  const result=await env.DB.prepare('SELECT * FROM orders ORDER BY created DESC').all();return json(result.results.map(o=>({...o,answers:JSON.parse(o.answers)})));
  }
  if(path.startsWith('/api/orders/')&&req.method==='PATCH'){
- const {status}=await req.json();if(!['Новая','В работе','Завершена'].includes(status))return json({error:'Некорректный статус'},400);
+ const {status}=await req.json();if(!['Новая','Уточнение','В работе','На проверке','Завершена'].includes(status))return json({error:'Некорректный статус'},400);
  const result=await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind(status,path.slice('/api/orders/'.length)).run();
  return result.meta.changes?json({ok:true}):json({error:'Заявка не найдена'},404);
  }
