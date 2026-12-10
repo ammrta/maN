@@ -1,3 +1,4 @@
+import { WORK_STATUSES, STATUS_ALIASES, workflowSnapshot, eventStatement } from './commerce.js';
 import { handleFeatures } from './features.js';
 import { interpret } from './parse.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -49,7 +50,7 @@ export async function handle(req,env,assets={}){
  if(path==='/api/my-orders'&&req.method==='GET'){
  if(!userId)return json({error:'Войдите, чтобы открыть свои заявки'},401);
  const result=await env.DB.prepare('SELECT id,created,status,answers FROM orders WHERE client_id=? ORDER BY created DESC').bind(userId).all();
- return json(result.results.map(o=>({...o,answers:JSON.parse(o.answers)})));
+ return json(result.results.map(o=>({...o,status:STATUS_ALIASES[o.status]||o.status,answers:JSON.parse(o.answers)})));
  }
  const chatMatch=path.match(/^\/api\/orders\/([a-f0-9-]{36})\/messages$/);
  if(chatMatch){
@@ -80,11 +81,11 @@ export async function handle(req,env,assets={}){
  await env.DB.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('tariffs',JSON.stringify(output)).run();return json(output);
  }
  if(path==='/api/orders'&&req.method==='GET'){
- const result=await env.DB.prepare('SELECT * FROM orders ORDER BY created DESC').all();return json(result.results.map(o=>({...o,answers:JSON.parse(o.answers)})));
+ const result=await env.DB.prepare('SELECT * FROM orders ORDER BY created DESC').all();return json(result.results.map(o=>({...o,status:STATUS_ALIASES[o.status]||o.status,answers:JSON.parse(o.answers)})));
  }
  if(path.startsWith('/api/orders/')&&req.method==='PATCH'){
- const {status}=await req.json();if(!['Новая','Уточнение','В работе','На проверке','Завершена'].includes(status))return json({error:'Некорректный статус'},400);
- const result=await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind(status,path.slice('/api/orders/'.length)).run();
+ const data=await req.json(),status=STATUS_ALIASES[data.status]||data.status;if(!WORK_STATUSES.includes(status))return json({error:'Некорректный статус'},400);
+ const id=path.slice('/api/orders/'.length);const order=await env.DB.prepare('SELECT id FROM orders WHERE id=?').bind(id).first();if(!order)return json({error:'Заявка не найдена'},404);const flow=await workflowSnapshot(env,id);if(status==='Завершён'&&flow.terms&&(!flow.fullyPaid||!flow.terms.approved||!flow.deliveries.some(f=>f.kind==='final')))return json({error:'Для завершения нужны согласование, полная оплата и итоговый файл'},409);const results=await env.DB.batch([env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind(status,id),eventStatement(env,id,'status',status)]);const result=results[0];
  return result.meta.changes?json({ok:true}):json({error:'Заявка не найдена'},404);
  }
  return json({error:'Не найдено'},404);
