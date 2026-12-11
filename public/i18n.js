@@ -1,6 +1,8 @@
 /* UI strings only. User text and original order records are never translated. */
 (() => {
 const translations = {
+'Исполнитель':['Specialist','Wykonawca'],
+
 'Ожидается подтверждение стоимости.':['Awaiting price confirmation.','Oczekiwanie na potwierdzenie ceny.'],
 'Готовим предварительные материалы.':['Preparing preview materials.','Przygotowujemy materiały wstępne.'],
 'Первый платёж подтверждён. Второй — после готовности и согласования работы.':['First payment confirmed. The second follows completion and approval.','Pierwsza płatność potwierdzona. Druga po przygotowaniu i akceptacji pracy.'],
@@ -35,7 +37,7 @@ const translations = {
 "В два этапа":["Two instalments", "W dwóch etapach"],
 "На первый заказ":["Off your first order", "Na pierwsze zamówienie"],
 "Скидка применится автоматически после входа, если у вас ещё нет заказов.":["Applied automatically after sign-in if you have no previous orders.", "Rabat naliczy się automatycznie po zalogowaniu, jeśli nie masz wcześniejszych zamówień."],
-"Способ оплаты согласуем в чате maN.":["Arrange the payment method in maN chat.", "Sposób płatności ustalimy na czacie maN."],
+"Способ оплаты согласуем в чате.":["Arrange the payment method in chat.", "Sposób płatności ustalimy na czacie."],
 "Заявка принята":["Order received", "Zgłoszenie przyjęte"],
 "Материалы проверены":["Materials checked", "Materiały sprawdzone"],
 "Ожидает согласования":["Awaiting your approval", "Oczekuje na akceptację"],
@@ -56,7 +58,7 @@ const translations = {
 "Доступен после согласования и полной оплаты":["Available after approval and full payment", "Dostępny po akceptacji i pełnej płatności"],
 "Согласовать материалы":["Approve materials", "Zaakceptuj materiały"],
 "Уведомления":["Notifications", "Powiadomienia"],
-"Ожидается оплата. Условия и способ — в чате maN.":["Awaiting payment. Arrange the method in maN chat.", "Oczekiwanie na płatność. Warunki i sposób — na czacie maN."],
+"Ожидается оплата. Условия и способ — в чате.":["Awaiting payment. Arrange the method in chat.", "Oczekiwanie na płatność. Warunki i sposób — na czacie."],
 "Материалы заказов":["Order materials", "Materiały zamówień"],
 "Материалы появятся по мере выполнения заказа.":["Materials will appear as work progresses.", "Materiały pojawią się w trakcie realizacji."],
 "Условия старого заказа уточняются в чате.":["Discuss this older order’s terms in chat.", "Warunki wcześniejszego zamówienia ustal na czacie."],
@@ -105,10 +107,10 @@ const translations = {
 'Опишите как есть: что нужно сделать, объём, требования…':['Describe what you need, the scope and requirements…','Opisz zadanie, zakres i wymagania…'],
 'Уточнить по описанию':['Fill from description','Uzupełnij z opisu'], 'Учебные данные':['Study details','Dane dotyczące studiów'], 'Прикрепить документы':['Attach documents','Dołącz dokumenty'],
 'Выбранные файлы будут доступны исполнителю этой заявки.':['Selected files will be shared with the person handling this order.','Wybrane pliki będą dostępne dla wykonawcy tego zamówienia.'],
-'Загрузить файл':['Upload a file','Prześlij plik'], 'Общение — в чате maN':['Discuss everything in maN chat','Kontakt na czacie maN'], 'Оставить заявку':['Place order','Złóż zamówienie'], 'Войти и продолжить':['Sign in to continue','Zaloguj się i kontynuuj'],
+'Загрузить файл':['Upload a file','Prześlij plik'], 'Общение — в чате':['Discuss everything in chat','Kontakt na czacie'], 'Оставить заявку':['Place order','Złóż zamówienie'], 'Войти и продолжить':['Sign in to continue','Zaloguj się i kontynuuj'],
 'Закрыть анкету':['Close form','Zamknij formularz'], 'Заказ принят':['Order received','Zamówienie przyjęte'], 'Детали и переписка — в ваших заказах.':['Details and chat are in your orders.','Szczegóły i rozmowy znajdziesz w swoich zamówieniach.'],
 'Открыть чат':['Open chat','Otwórz czat'], 'Чат заказа':['Order chat','Czat zamówienia'], 'Закрыть чат':['Close chat','Zamknij czat'], 'Переписка':['Conversation','Rozmowa'], 'Сообщение':['Message','Wiadomość'],
-'Напишите сообщение…':['Write a message…','Napisz wiadomość…'], 'Отправить':['Send','Wyślij'], 'Только вы и maN':['Just you and maN','Tylko Ty i maN'],
+'Напишите сообщение…':['Write a message…','Napisz wiadomość…'], 'Отправить':['Send','Wyślij'], 'Только вы и исполнитель':['Just you and your specialist','Tylko Ty i wykonawca'],
 'Количество заказов':['Number of orders','Liczba zamówień'], 'Реальное количество заказов в системе':['Actual number of orders','Rzeczywista liczba zamówień'], 'Не удалось загрузить количество':['Unable to load the count','Nie udało się wczytać liczby'],
 'Заказов пока нет. Выберите услугу на главной.':['No orders yet. Choose a service on the home screen.','Nie masz jeszcze zamówień. Wybierz usługę na stronie głównej.'],
 'Чат появится после первого заказа.':['Your chat will appear after your first order.','Czat pojawi się po pierwszym zamówieniu.'],
@@ -174,8 +176,7 @@ const button=document.querySelector('#choose-language');if(button)button.textCon
 const fallback=document.querySelector('#language-fallback');if(fallback){fallback.hidden=supported.includes(requested);fallback.textContent=language==='en'?'Interface: English. '+displayName(requested,'en')+' translation is not available yet.':''}
 observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','aria-label','title']})}
 function change(value){mode=value==='auto'||languageCodes.includes(value)?value:'auto';requested=mode==='auto'?deviceCode():mode;language=supported.includes(requested)?requested:'en';render();window.dispatchEvent(new CustomEvent('man-language-change',{detail:language}))}
-function drawList(){const root=document.querySelector('#language-list'),q=document.querySelector('#language-search').value.trim().toLocaleLowerCase();root.replaceChildren();let visible=0;const items=[...languageCodes].sort((a,b)=>displayName(a).localeCompare(displayName(b),language));for(const code of items){const native=nativeName(code),name=displayName(code);if(q&&![code,native,name,displayName(code,'ru'),displayName(code,'en')].some(s=>s.toLocaleLowerCase().includes(q)))continue;visible++;const b=document.createElement('button');b.type='button';b.className='language-option';b.setAttribute('aria-pressed',String(mode===code));const mark=document.createElement('span');mark.className='language-flag';mark.textContent=flag(code);const text=document.createElement('span');const title=document.createElement('b');title.textContent=native;const subtitle=document.createElement('small');subtitle.textContent=name+(supported.includes(code)?'':(language==='ru'?' · интерфейс на английском':language==='pl'?' · interfejs po angielsku':' · English interface'));text.append(title,subtitle);b.append(mark,text);b.onclick=()=>{change(code);document.querySelector('#language-dialog').close()};root.append(b)}if(!visible){const empty=document.createElement('p');empty.className='empty';empty.textContent=language==='ru'?'Язык не найден':language==='pl'?'Nie znaleziono języka':'Language not found';root.append(empty)}}
-function start(){document.querySelector('#choose-language').onclick=()=>{document.querySelector('#language-search').value='';drawList();document.querySelector('#device-language-label').textContent=flag(deviceCode())+' '+nativeName(deviceCode());document.querySelector('#language-dialog').showModal();document.querySelector('#language-search').focus()};document.querySelector('#close-language').onclick=()=>document.querySelector('#language-dialog').close();document.querySelector('#auto-language').onclick=()=>{change('auto');document.querySelector('#language-dialog').close()};document.querySelector('#language-search').oninput=drawList;render()}
+function start(){render()}
 window.addEventListener('languagechange',()=>{if(mode==='auto')change('auto')});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();

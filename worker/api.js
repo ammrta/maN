@@ -41,7 +41,7 @@ export async function handle(req,env,assets={}){
  let data;try{data=JSON.parse(body)}catch{return json({error:'Некорректная заявка'},400)}
  if(!/^[a-f0-9-]{36}$/.test(data.id)||!Array.isArray(data.answers)||data.answers.length!==6||data.answers.some(a=>typeof a!=='string'||!a.trim()||a.length>2000))return json({error:'Заполните все поля'},400);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(data.answers[3])||!Number.isFinite(Date.parse(data.answers[3])))return json({error:'Некорректная дата'},400);
- const answers=data.answers.map(a=>a.trim());answers[5]='Чат maN';
+ const answers=data.answers.map(a=>a.trim());answers[5]='Чат заказа';
  await env.DB.prepare('INSERT INTO orders (id,created,status,answers,client_id) VALUES (?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(data.id,new Date().toISOString(),'Новая',JSON.stringify(answers),userId).run();
  const existing=await env.DB.prepare('SELECT client_id FROM orders WHERE id=?').bind(data.id).first();
  if(existing?.client_id!==userId)return json({error:'Не удалось создать заявку с этим номером'},409);
