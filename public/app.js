@@ -65,8 +65,24 @@ $('#close-education').onclick=()=>$('#education-dialog').close();document.queryS
 const centsText=(amount,currency='PLN')=>new Intl.NumberFormat(window.maNLocale?.()||'ru-RU',{style:'currency',currency}).format(amount/100);
 function updateDeadline(){if(selectedPlan?.service!=='diploma')return;const days={standard:34,fast:14,urgent:6,express:2}[$('#speed').value];const d=new Date();d.setDate(d.getDate()+days);$('#deadline').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function setQuoteSummary(q){$('#booking-price').textContent=q.estimate===null?'Стоимость уточним в чате':(q.provisional?(window.maNTranslate?.('Предварительно, от')||'Предварительно, от')+' ':'')+centsText(q.total??q.estimate,q.currency);renderQuote($('#quote-box'),q,$('#payment-mode').value)}
-async function updateQuote(){if(!selectedPlan)return;const request=++quoteRequest,draft=bookingDraft(),diploma=selectedPlan.service==='diploma';document.querySelectorAll('[name="delivery-speed"]').forEach(input=>input.checked=input.value===draft.speed);$('#quote-box').textContent='Рассчитываем…';$('#booking-price').textContent='Рассчитываем…';document.querySelectorAll('[data-speed-price]').forEach(el=>el.textContent='…');try{const speeds=diploma?['standard','fast','urgent','express']:[draft.speed];const quotes=await Promise.all(speeds.map(speed=>api('/api/quote',{method:'POST',body:JSON.stringify({...draft,speed})})));if(request!==quoteRequest)return;if(diploma)for(let i=0;i<speeds.length;i++){const q=quotes[i],label=document.querySelector('[data-speed-price="'+speeds[i]+'"]');label.textContent=q.estimate===null?'Цена по запросу':(q.provisional?(window.maNTranslate?.('от')||'от')+' ':'')+centsText(q.total??q.estimate,q.currency)}setQuoteSummary(quotes[speeds.indexOf(draft.speed)])}catch(e){if(request===quoteRequest){$('#quote-box').textContent=e.message;$('#booking-price').textContent='Стоимость уточним в чате';document.querySelectorAll('[data-speed-price]').forEach(el=>el.textContent='—')}}}
-document.querySelectorAll('[name="delivery-speed"]').forEach(input=>input.onchange=()=>{if(input.checked){$('#speed').value=input.value;updateDeadline();updateQuote()}});
+function tariffPrice(q){return q.estimate===null?'Цена по запросу':(q.provisional?(window.maNTranslate?.('от')||'от')+' ':'')+centsText(q.total??q.estimate,q.currency)}
+async function updateQuote(){
+ if(!selectedPlan)return;
+ const request=++quoteRequest,draft=bookingDraft(),diploma=selectedPlan.service==='diploma';
+ for(const [name,value] of [['delivery-speed',draft.speed],['work-volume',draft.pages]])document.querySelectorAll('[name="'+name+'"]').forEach(input=>input.checked=input.value===value);
+ $('#quote-box').textContent='Рассчитываем…';$('#booking-price').textContent='Рассчитываем…';
+ const labels=document.querySelectorAll('[data-speed-price],[data-volume-price]');labels.forEach(el=>el.textContent='…');
+ try{
+  const speeds=diploma?['standard','fast','urgent','express']:[draft.speed],volumes=diploma?['30-50','50-80','80-120','120+']:[];
+  const requests=new Map(),key=(pages,speed)=>pages+'|'+speed;
+  const quote=(pages,speed)=>{const id=key(pages,speed);if(!requests.has(id))requests.set(id,api('/api/quote',{method:'POST',body:JSON.stringify({...draft,pages,speed})}));return requests.get(id)};
+  const [speedQuotes,volumeQuotes]=await Promise.all([Promise.all(speeds.map(speed=>quote(draft.pages,speed))),Promise.all(volumes.map(pages=>quote(pages,draft.speed)))]);
+  if(request!==quoteRequest)return;
+  if(diploma){speeds.forEach((speed,i)=>document.querySelector('[data-speed-price="'+speed+'"]').textContent=tariffPrice(speedQuotes[i]));volumes.forEach((pages,i)=>document.querySelector('[data-volume-price="'+pages+'"]').textContent=tariffPrice(volumeQuotes[i]))}
+  setQuoteSummary(speedQuotes[speeds.indexOf(draft.speed)]);
+ }catch(e){if(request===quoteRequest){$('#quote-box').textContent=e.message;$('#booking-price').textContent='Стоимость уточним в чате';labels.forEach(el=>el.textContent='—')}}
+}
+for(const [name,id] of [['delivery-speed','speed'],['work-volume','pages']])document.querySelectorAll('[name="'+name+'"]').forEach(input=>input.onchange=()=>{if(input.checked){$('#'+id).value=input.value;updateDeadline();updateQuote()}});
 
 function renderQuote(root,q,mode){root.replaceChildren();if(q.estimate===null){root.append(element('strong','Стоимость уточним в чате'));return}root.append(element('small',q.provisional?'Предварительно, от':'Стоимость заказа'),element('strong',centsText(q.total??q.estimate,q.currency),'quote-total'));if(q.discountPercent)root.append(element('p','Скидка на первый заказ −10%'));if(q.provisional)root.append(element('p','Предварительная стоимость. Итоговую цену подтвердим после уточнения требований.'));if(mode==='split'){if(q.firstAmount===null)root.append(element('p','Суммы двух платежей согласуем до оплаты.'));else root.append(element('p','Первый платёж: '+centsText(q.firstAmount,q.currency)),element('p','Второй платёж: '+centsText(q.secondAmount,q.currency)))} }
 for(const id of ['education','pages','speed','payment-mode'])$('#'+id).onchange=()=>{updateDeadline();updateQuote()};
