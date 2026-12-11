@@ -1,6 +1,30 @@
 /* UI strings only. User text and original order records are never translated. */
 (() => {
 const translations = {
+"Этот код позволит восстановить доступ, если вы забудете пароль. Сохраните его в надёжном месте — повторно он не отображается.":["Use this code to recover access if you forget your password. Store it safely; it will not be shown again.", "Ten kod pozwoli odzyskać dostęp, jeśli zapomnisz hasła. Zapisz go bezpiecznie; nie będzie wyświetlony ponownie."],
+"Логин: 3–64 латинских символа. Пароль: от 12 до 128 символов.":["Username: 3–64 Latin characters. Password: 12–128 characters.", "Login: 3–64 znaki łacińskie. Hasło: 12–128 znaków."],
+"Неверный логин или пароль":["Incorrect username or password", "Nieprawidłowy login lub hasło"],
+"Этот логин уже занят":["This username is taken", "Ta nazwa użytkownika jest zajęta"],
+"Неверный логин или код восстановления":["Incorrect username or recovery code", "Nieprawidłowy login lub kod odzyskiwania"],
+"Слишком много попыток. Попробуйте через 15 минут.":["Too many attempts. Try again in 15 minutes.", "Zbyt wiele prób. Spróbuj ponownie za 15 minut."],
+
+"Аккаунт":["Account", "Konto"],
+"На главную":["Home", "Strona główna"],
+"Ваши заказы, документы и переписка.":["Your orders, documents and messages.", "Twoje zamówienia, dokumenty i wiadomości."],
+"Логин":["Username", "Nazwa użytkownika"],
+"Пароль":["Password", "Hasło"],
+"Латинские буквы и цифры":["Latin letters and numbers", "Litery łacińskie i cyfry"],
+"Не менее 12 символов":["At least 12 characters", "Co najmniej 12 znaków"],
+"Создать аккаунт":["Create account", "Utwórz konto"],
+"Забыли пароль?":["Forgot password?", "Nie pamiętasz hasła?"],
+"Восстановить доступ":["Recover account", "Odzyskaj dostęp"],
+"Код восстановления":["Recovery code", "Kod odzyskiwania"],
+"Сменить пароль":["Change password", "Zmień hasło"],
+"Аккаунт владельца":["Owner account", "Konto właściciela"],
+"Сохраните код восстановления":["Save your recovery code", "Zapisz kod odzyskiwania"],
+"Код сохранён — продолжить":["Code saved — continue", "Kod zapisany — kontynuuj"],
+"Выйти":["Sign out", "Wyloguj się"],
+
 'Исполнитель':['Specialist','Wykonawca'],
 
 'Ожидается подтверждение стоимости.':['Awaiting price confirmation.','Oczekiwanie na potwierdzenie ceny.'],

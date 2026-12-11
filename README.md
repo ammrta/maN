@@ -59,3 +59,7 @@ Sites применяет миграции и предоставляет D1 bindi
 
 ## Без названия в интерфейсе
 Название удалено из экранов, чатов, метаданных и новых PDF-предпросмотров. Адрес сайта сохранён. Нижний выбор языка удалён: язык интерфейса автоматически определяется по устройству (RU/EN/PL, для остальных английский). Существующие загруженные документы и пользовательские сообщения не переписываются.
+
+## Railway
+
+Standalone Node.js adapter: [deployment instructions](railway/README.md). Dockerfile and `railway.json` are included. A persistent `/data` volume and Railway public domain are required. Independent username/password accounts replace the platform sign-in on Railway only; the existing Sites deployment continues working until the new deployment is verified.

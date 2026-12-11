@@ -1,1 +1,19 @@
-{"name":"man","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","db:generate":"drizzle-kit generate","test":"node --test worker/api.test.js"},"devDependencies":{"drizzle-kit":"^0.31.0","drizzle-orm":"^0.44.0"}}
+{
+  "name": "man",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "db:generate": "drizzle-kit generate",
+    "test": "node --test worker/api.test.js",
+    "start": "node railway/server.mjs",
+    "test:railway": "node --test railway/*.test.mjs"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.0",
+    "drizzle-orm": "^0.44.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
