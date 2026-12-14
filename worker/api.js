@@ -49,7 +49,7 @@ export async function handle(req,env,assets={}){
  }
  if(path==='/api/my-orders'&&req.method==='GET'){
  if(!userId)return json({error:'Войдите, чтобы открыть свои заявки'},401);
- const result=await env.DB.prepare('SELECT id,created,status,answers FROM orders WHERE client_id=? ORDER BY created DESC').bind(userId).all();
+ const result=await env.DB.prepare(`SELECT id,created,status,answers, (SELECT json_extract(data,'$.quote.total') FROM order_terms WHERE order_id=orders.id) AS total, (SELECT json_extract(data,'$.quote.currency') FROM order_terms WHERE order_id=orders.id) AS currency, (SELECT body FROM order_events WHERE order_id=orders.id AND kind IN ('payment','delivery','complete','due') ORDER BY created DESC,rowid DESC LIMIT 1) AS notification FROM orders WHERE client_id=? ORDER BY created DESC`).bind(userId).all();
  return json(result.results.map(o=>({...o,status:STATUS_ALIASES[o.status]||o.status,answers:JSON.parse(o.answers)})));
  }
  const chatMatch=path.match(/^\/api\/orders\/([a-f0-9-]{36})\/messages$/);
@@ -81,7 +81,7 @@ export async function handle(req,env,assets={}){
  await env.DB.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind('tariffs',JSON.stringify(output)).run();return json(output);
  }
  if(path==='/api/orders'&&req.method==='GET'){
- const result=await env.DB.prepare('SELECT * FROM orders ORDER BY created DESC').all();return json(result.results.map(o=>({...o,status:STATUS_ALIASES[o.status]||o.status,answers:JSON.parse(o.answers)})));
+ const result=await env.DB.prepare(`SELECT orders.*,json_extract(t.data,'$.quote.total') AS total,json_extract(t.data,'$.quote.currency') AS currency FROM orders LEFT JOIN order_terms t ON t.order_id=orders.id ORDER BY created DESC`).all();return json(result.results.map(o=>({...o,status:STATUS_ALIASES[o.status]||o.status,answers:JSON.parse(o.answers)})));
  }
  if(path.startsWith('/api/orders/')&&req.method==='PATCH'){
  const data=await req.json(),status=STATUS_ALIASES[data.status]||data.status;if(!WORK_STATUSES.includes(status))return json({error:'Некорректный статус'},400);
