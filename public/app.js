@@ -102,8 +102,57 @@ async function workflowAction(button,action,body){button.disabled=true;notice('#
 async function refreshWorkflow(){if(!workflowOrder)return;const id=workflowOrder.id,root=$('#workflow-content');root.textContent='Загрузка…';try{const flow=await api('/api/orders/'+id+'/workflow');if(workflowOrder.id!==id)return;root.replaceChildren();root.append(progress(workflowOrder));if(!flow.terms){root.append(element('p','Условия старого заказа уточняются в чате.'));return}const t=flow.terms,q=t.quote;const quote=element('div',undefined,'quote-box');renderQuote(quote,q,t.paymentMode);root.append(quote);if(!workflowAdmin&&q.total!==null&&q.firstAmount!==null&&!t.quoteAccepted){const b=element('button','Подтвердить стоимость','primary');b.onclick=()=>workflowAction(b,'accept-quote',{total:q.total,firstAmount:q.firstAmount,currency:q.currency});root.append(b)}root.append(element('p','Оплачено: '+centsText(flow.paid,q.currency)));if(!flow.fullyPaid)root.append(element('p',!t.quoteAccepted?'Ожидается подтверждение стоимости.':t.paymentMode==='split'&&!flow.deliveries.some(f=>f.kind==='preview')?'Готовим предварительные материалы.':flow.receipts.some(r=>r.stage===1)?t.approved&&flow.deliveries.some(f=>f.kind==='final')?'Работа готова. Ожидается второй платёж.':'Первый платёж подтверждён. Второй — после готовности и согласования работы.':'Ожидается оплата.','muted'));if(t.quoteAccepted)root.append(element('p','Стоимость подтверждена'));if(t.approved)root.append(element('p','Материалы согласованы'));
  const list=element('div');for(const file of flow.deliveries){const row=element('div',undefined,'document');row.append(element('span',file.kind==='preview'?'Предварительный материал':'Итоговый материал'));if(workflowAdmin||file.available){const a=element('a',file.name,undefined,true);a.href='/api/deliveries/'+file.id;a.target='_blank';row.append(a)}else row.append(element('span','Доступен после согласования и полной оплаты'));list.append(row)}root.append(list);
  if(!workflowAdmin&&workflowOrder.status==='Ожидает согласования'&&!t.approved&&flow.deliveries.some(f=>f.kind==='preview')){const b=element('button','Согласовать материалы','primary');b.onclick=()=>workflowAction(b,'approve');root.append(b)}
- if(workflowAdmin){root.append(adminWorkflow(t,flow))}const timeline=element('ol',undefined,'event-timeline');for(const event of flow.events){const li=element('li');li.append(element('small',new Date(event.created).toLocaleString(window.maNLocale?.()||'ru-RU')),element('p',event.body));timeline.append(li)}root.append(element('h3','Уведомления'),timeline);const refresh=element('button','Обновить','small-button');refresh.onclick=refreshWorkflow;root.append(refresh)}catch(e){root.textContent=e.message}}
+ if(workflowAdmin){root.append(adminWorkflow(t,flow))}
+ else if(flow.online&&t.quoteAccepted&&!flow.fullyPaid){
+  const first=!flow.receipts.length;
+  const ready=t.paymentMode==='full'||flow.deliveries.some(f=>f.kind===(first?'preview':'final'))&&(first||t.approved);
+  if(ready){
+   const b=element('button','Оплатить онлайн','primary');
+   b.onclick=async()=>{
+    b.disabled=true;
+    try{
+     const r=await api('/api/orders/'+id+'/checkout',{method:'POST'});
+     if(r.url)location.assign(r.url);
+     else await refreshWorkflow();
+    }catch(error){notice('#workflow-notice',error.message);b.disabled=false}
+   };
+   root.append(b);
+  }
+ }const timeline=element('ol',undefined,'event-timeline');for(const event of flow.events){const li=element('li');li.append(element('small',new Date(event.created).toLocaleString(window.maNLocale?.()||'ru-RU')),element('p',event.body));timeline.append(li)}root.append(element('h3','Уведомления'),timeline);const refresh=element('button','Обновить','small-button');refresh.onclick=refreshWorkflow;root.append(refresh)}catch(e){root.textContent=e.message}}
 function adminWorkflow(t,flow){const root=element('section',undefined,'panel');root.append(element('h3','Управление заказом'));if(!t.quoteAccepted&&!flow.paid){const form=element('form'),amount=element('input'),percent=element('input');amount.type='number';amount.min='.01';amount.step='.01';amount.required=true;amount.placeholder='Итоговая стоимость со скидкой';amount.setAttribute('aria-label','Итоговая стоимость со скидкой');amount.value=t.quote.total===null?'':t.quote.total/100;percent.type='number';percent.min='1';percent.max='99';percent.placeholder='Первый платёж, %';percent.setAttribute('aria-label','Первый платёж, %');percent.required=t.paymentMode==='split';percent.hidden=t.paymentMode!=='split';percent.value=t.paymentMode==='split'?(t.quote.firstPaymentPercent??''):'';const b=element('button','Отправить стоимость на согласование','small-button');form.append(amount,percent,b);form.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{await api('/api/orders/'+workflowOrder.id+'/workflow',{method:'PATCH',body:JSON.stringify({total:Number(amount.value),firstPaymentPercent:Number(percent.value)})});refreshWorkflow()}catch(e){notice('#workflow-notice',e.message)}finally{b.disabled=false}};root.append(form)}
  if(t.quoteAccepted&&!flow.fullyPaid){const form=element('form'),stage=flow.receipts.some(r=>r.stage===1)?t.approved&&flow.deliveries.some(f=>f.kind==='final')?'Работа готова. Ожидается второй платёж.':2:1,expected=stage===1?t.quote.firstAmount:t.quote.secondAmount;root.append(element('p','Учёт фактически полученного платежа. Это не списание денег.'));const ref=element('input');ref.placeholder='Номер банковской операции';ref.setAttribute('aria-label','Номер банковской операции');ref.required=true;ref.minLength=3;ref.maxLength=200;const b=element('button','Подтвердить получение: '+centsText(expected,t.quote.currency),'small-button');const receiptId=crypto.randomUUID();form.append(ref,b);form.onsubmit=e=>{e.preventDefault();workflowAction(b,'receipts',{id:receiptId,stage,amount:expected/100,reference:ref.value.trim()})};root.append(form)}
  for(const kind of ['preview','final']){const label=element('label',kind==='preview'?'Предварительный PDF — водяной знак добавится автоматически':'Итоговый файл — закрыт до согласования и оплаты'),input=element('input');input.type='file';input.accept=kind==='preview'?'.pdf':'.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.png,.jpg,.jpeg';input.onchange=async()=>{const file=input.files[0];if(!file)return;input.disabled=true;try{await api('/api/orders/'+workflowOrder.id+'/deliveries',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name),'X-Delivery-Kind':kind},body:file});refreshWorkflow()}catch(e){notice('#workflow-notice',e.message)}finally{input.disabled=false}};label.append(input);root.append(label)}return root}
 async function loadDeliveries(){const list=await api('/api/deliveries'),root=$('#delivery-list');root.replaceChildren();if(!list.length){root.append(element('p','Материалы появятся по мере выполнения заказа.','muted'));return}for(const file of list){const row=element('div',undefined,'document');if(file.available){const a=element('a',file.name,undefined,true);a.href='/api/deliveries/'+file.id;a.target='_blank';row.append(a)}else row.append(element('span',file.name,undefined,true),element('small','Доступен после согласования и полной оплаты'));root.append(row)}}
+
+$('#quick').onsubmit=async e=>{
+ e.preventDefault();
+ const details=$('#brief').value.trim(),button=e.target.querySelector('button');
+ if(!details||button.disabled)return;
+ button.disabled=true;
+ try{
+  const d=await api('/api/interpret',{method:'POST',body:JSON.stringify({text:details,today:localDate(),suggest:true})});
+  const plan=plans.find(p=>p.id===d.planId);
+  if(!plan)throw Error('Тарифы ещё загружаются. Попробуйте через несколько секунд.');
+  openBooking(plan,{...d,details,languages:[d.language||({pl:'Польский',en:'Английский',ru:'Русский'}[document.documentElement.lang.slice(0,2)]||'Другой')]});
+  if(plan.service==='diploma'){
+   updateDeadline();
+   const days=(Date.parse(d.date)-Date.parse(localDate()))/86400000;
+   const [min,max]={express:[2,2],urgent:[3,6],fast:[7,14],standard:[28,34]}[d.speed];
+   if(days>=min&&days<=max)$('#deadline').value=d.date;
+  }
+  notice('#booking-status','Проверьте предложенный тариф, язык, объём и дату перед отправкой.');
+ }catch(err){notice('#home-status',err.message)}finally{button.disabled=false}
+};
+if('serviceWorker' in navigator){
+ const install=$('#install');
+ let promptEvent;
+ navigator.serviceWorker.register('/sw.js').then(()=>{
+  install.hidden=matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
+ }).catch(()=>{});
+ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();promptEvent=event;install.hidden=false});
+ window.addEventListener('appinstalled',()=>install.hidden=true);
+ install.onclick=async()=>{
+  if(!promptEvent)return $('#install-help').showModal();
+  const event=promptEvent;promptEvent=null;await event.prompt();
+ };
+}

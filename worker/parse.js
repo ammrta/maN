@@ -19,3 +19,43 @@ export function interpret(text,today){
  const missing=[];if(!service)missing.push(matches.length>1?'В запросе несколько услуг. Выберите одну для этой заявки.':'Выберите услугу.');if(!date)missing.push('Укажите срок.');
  return {service,date,dateHint,volume:volume?volume[0]:'',contact,topic:topic.slice(0,200),budget,missing,raw:text};
 }
+
+// Character-trigram nearest neighbour classifier, tolerant of inflection and typos.
+const examples={
+ diploma:['praca dyplomowa','licencjat','licencjacka','magisterska','magisterka','inżynierska','thesis','dissertation','диплом','магистерская','бакалаврская'],
+ presentation:['prezentacja','slajdów','prezka','powerpoint','presentation','slides','презентация','слайды','презу'],
+ essay:['referat','essay','wypracowanie','реферат','эссе']
+};
+const grams=w=>new Set((' '+w).match(/(?=.{3})/g)?.map((_,i)=>(' '+w).slice(i,i+3))||[]);
+const training=Object.entries(examples).flatMap(([service,words])=>words.map(w=>[service,grams(w)]));
+function inferService(text){
+ let best=.54,choice=null;
+ for(const word of text.match(/[\p{L}]{5,}/gu)||[]){
+  const x=grams(word);
+  for(const [service,y] of training){
+   let common=0;
+   for(const g of x)if(y.has(g))common++;
+   const score=2*common/(x.size+y.size);
+   if(score>best){best=score;choice=service}
+  }
+ }
+ return choice;
+}
+export function suggest(text,today){
+ const p=interpret(text,today),s=text.toLowerCase();
+ const service=p.service||inferService(s)||'other';
+ const edit=/popraw|korekt|edyt|edit|revise|правк|исправ|редакт/.test(s);
+ const planId=service==='diploma'?/premium|премиум/.test(s)?'diploma-premium':edit?'diploma-edit':/rozdział|chapter|раздел|глав[ауые]/.test(s)?'diploma-sections':'diploma-full':
+ service==='presentation'?edit?'presentation-edit':/dodaj|dopis|kilka|add |добав|несколько/.test(s)?'presentation-slides':'presentation-full':
+ service==='essay'?'essay-full':'other-custom';
+ const n=Number(s.match(/(\d{1,4})\s*(?:stron|str\b|pages?|стр)/)?.[1]);
+ const days=/jutro|tomorrow/.test(s)?1:Number(s.match(/(?:za|w|in|within|через|за)\s*(\d{1,3})\s*(?:dni|dzień|days?|дн|ден)/)?.[1]);
+ let date=p.date;
+ if(!date&&days&&/^\d{4}-\d\d-\d\d$/.test(today)&&Number.isFinite(Date.parse(today)))date=new Date(Date.parse(today)+days*86400000).toISOString().slice(0,10);
+ const delta=date?(Date.parse(date)-Date.parse(today))/86400000:Infinity;
+ return {planId,date,topic:(p.topic||text.match(/(?:temat|topic|about)\s*[:–-]?\s*([^,;.\n]+)/i)?.[1]||'').trim().slice(0,200),
+ education:/magist|master|магистр/.test(s)?'master':'bachelor',
+ pages:n>120?'120+':n>80?'80-120':n>50?'50-80':'30-50',
+ speed:delta<=2||/экспресс|express|ekspres/.test(s)?'express':delta<=6||/piln|urgent|сроч/.test(s)?'urgent':delta<=14?'fast':'standard',
+ language:/angiel|english|англ/.test(s)?'Английский':/polsk|polish|польск/.test(s)?'Польский':/rosyj|russian|русск/.test(s)?'Русский':/białorus|белорус|belarusian/.test(s)?'Белорусский':null};
+}

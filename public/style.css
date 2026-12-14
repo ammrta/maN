@@ -39,3 +39,10 @@ input,textarea,select{color:#111}input::file-selector-button{font:inherit;color:
 #split-info p{line-height:1.5;font-size:15px}
 #split-info p:last-of-type{color:#555;font-size:13px;margin-bottom:22px}
 #split-info button,.booking-footer button{width:100%}
+#quick{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 17px;border-radius:20px;background:#f3f3f3;margin:0 0 18px}
+#quick:focus-within{box-shadow:0 0 0 2px #111}
+#quick input{background:transparent;min-width:0;flex:1;padding:0;border:none;outline:0;font:inherit;font-size:16px}
+#quick button{background:#101010;color:white;border:0;border-radius:14px;width:44px;height:44px;font-size:25px}
+#install{margin-left:auto;color:inherit}
+#install-help{max-width:400px;padding:22px;line-height:1.55}
+@media(max-width:500px){#quick{gap:7px;padding-left:12px}#quick input::placeholder{font-size:13px}}

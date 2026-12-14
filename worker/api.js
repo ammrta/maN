@@ -1,6 +1,6 @@
 import { WORK_STATUSES, STATUS_ALIASES, workflowSnapshot, eventStatement } from './commerce.js';
 import { handleFeatures } from './features.js';
-import { interpret } from './parse.js';
+import { interpret, suggest } from './parse.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export async function handle(req,env,assets={}){
  const url=new URL(req.url),path=url.pathname,userId=req.headers.get('oai-authenticated-user-id');
@@ -32,7 +32,7 @@ export async function handle(req,env,assets={}){
  const raw=await req.text();if(raw.length>16000)return json({error:'Сократите запрос до 2000 символов'},413);
  let data;try{data=JSON.parse(raw)}catch{return json({error:'Некорректный запрос'},400)}
  if(typeof data.text!=='string'||!data.text.trim()||data.text.length>2000)return json({error:'Опишите задачу — до 2000 символов'},400);
- return json(interpret(data.text,data.today));
+ return json(data.suggest?suggest(data.text,data.today):interpret(data.text,data.today));
  }
  if(path==='/api/orders'&&req.method==='POST'){
  if(!userId)return json({error:'Войдите, чтобы сохранить заявку и переписку'},401);
